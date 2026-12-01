@@ -1,6 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:skriptarnicaftn/consts/validator.dart';
+import 'package:skriptarnicaftn/screens/root_screen.dart';
 import 'package:skriptarnicaftn/services/assets_manager.dart';
 import 'package:skriptarnicaftn/services/my_app_functions.dart';
 import 'package:skriptarnicaftn/widgets/auth/image_picker_widget.dart';
@@ -26,6 +30,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _repeatPasswordFocusNode;
   final _formkey = GlobalKey<FormState>();
   XFile? _pickedImage;
+  // ignore: unused_field
+  bool _isLoading = false;
+  final auth = FirebaseAuth.instance;
   @override
   void initState() {
     _nameController = TextEditingController();
@@ -60,6 +67,51 @@ class _RegisterScreenState extends State<RegisterScreen> {
     // ignore: unused_local_variable
     final isValid = _formkey.currentState!.validate();
     FocusScope.of(context).unfocus();
+
+    if (isValid) {
+      try {
+        setState(() {
+          _isLoading = true;
+        });
+        await auth.createUserWithEmailAndPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+        );
+        final User? user = auth.currentUser;
+        final String uid = user!.uid;
+        await FirebaseFirestore.instance.collection("users").doc(uid).set({
+          "userId": uid,
+          "userName": _nameController.text.trim(),
+          "userImage": "",
+          "userEmail": _emailController.text.trim(),
+          "createdAt": Timestamp.now(),
+          "userCart": [],
+          "userWish": [],
+        });
+        Fluttertoast.showToast(
+          msg: "An account has been created",
+          textColor: Colors.white,
+        );
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(context, RootScreen.routeName);
+      } on FirebaseException catch (error) {
+        await MyAppFunctions.showErrorOrWarningDialog(
+          context: context,
+          subtitle: error.message.toString(),
+          fct: () {},
+        );
+      } catch (error) {
+        await MyAppFunctions.showErrorOrWarningDialog(
+          context: context,
+          subtitle: error.toString(),
+          fct: () {},
+        );
+      } finally {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   Future<void> localImagePicker() async {
