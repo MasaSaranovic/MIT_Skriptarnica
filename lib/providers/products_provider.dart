@@ -1,8 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:skriptarnicaftn/models/product_model.dart';
-import 'package:uuid/uuid.dart';
 
 class ProductsProvider with ChangeNotifier {
+  List<ProductModel> products = [];
   List<ProductModel> get getProducts {
     return products;
   }
@@ -35,7 +36,41 @@ class ProductsProvider with ChangeNotifier {
     return searchList;
   }
 
-  List<ProductModel> products = [
+  final productDb = FirebaseFirestore.instance.collection("products");
+  Future<List<ProductModel>> fetchProducts() async {
+    try {
+      await productDb
+          .orderBy('createdAt', descending: false)
+          .get()
+          .then((productSnapshot) {
+        products.clear();
+        // products = []
+        for (var element in productSnapshot.docs) {
+          products.insert(0, ProductModel.fromFirestore(element));
+        }
+      });
+      notifyListeners();
+      return products;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Stream<List<ProductModel>> fetchProductsStream() {
+    try {
+      return productDb.snapshots().map((snapshot) {
+        products.clear();
+        for (var element in snapshot.docs) {
+          products.insert(0, ProductModel.fromFirestore(element));
+        }
+        return products;
+      });
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /*List<ProductModel> products = [
     // Books
     ProductModel(
       productId: 'UUP',
@@ -101,5 +136,5 @@ class ProductsProvider with ChangeNotifier {
           'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Cloth_bag_Bez_%C3%87anta.jpg/960px-Cloth_bag_Bez_%C3%87anta.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail&_=20221222110347',
       productQuantity: '100',
     ),
-  ];
+  ];*/
 }

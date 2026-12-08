@@ -58,9 +58,10 @@ class CartWidget extends StatelessWidget {
                                 children: [
                                   IconButton(
                                     onPressed: () {
-                                      cartProvider.removeOneItem(
-                                        productId: getCurrProduct.productId,
-                                      );
+                                      cartProvider.removeCartItemFromFirestore(
+                                          cartId: cartModel.cartId,
+                                          productId: getCurrProduct.productId,
+                                          qty: cartModel.quantity);
                                     },
                                     icon: const Icon(
                                       Icons.clear,

@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:skriptarnicaftn/providers/cart_provider.dart';
+import 'package:skriptarnicaftn/providers/order_provider.dart';
 import 'package:skriptarnicaftn/providers/products_provider.dart';
 import 'package:skriptarnicaftn/providers/user_provider.dart';
 import 'package:skriptarnicaftn/providers/viewed_recently_provider.dart';
@@ -53,6 +54,7 @@ class MyApp extends StatelessWidget {
             ChangeNotifierProvider(create: (_) => WishlistProvider()),
             ChangeNotifierProvider(create: (_) => ViewedProdProvider()),
             ChangeNotifierProvider(create: (_) => UserProvider()),
+            ChangeNotifierProvider(create: (_) => OrderProvider()),
           ],
           child: MaterialApp(
             debugShowCheckedModeBanner: false,

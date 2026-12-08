@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:skriptarnicaftn/consts/app_colors.dart';
 import 'package:skriptarnicaftn/providers/cart_provider.dart';
 import 'package:skriptarnicaftn/providers/products_provider.dart';
+import 'package:skriptarnicaftn/services/my_app_functions.dart';
 import 'package:skriptarnicaftn/widgets/products/heart_btn.dart';
 import 'package:skriptarnicaftn/widgets/subtitle_text.dart';
 import 'package:skriptarnicaftn/widgets/title_text.dart';
@@ -107,15 +108,25 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                                         ),
                                       ),
                                     ),
-                                    onPressed: () {
+                                    onPressed: () async {
                                       if (cartProvider.isProdinCart(
                                           productId:
                                               getCurrProduct.productId)) {
                                         return;
                                       }
-                                      cartProvider.addProductToCart(
-                                        productId: getCurrProduct.productId,
-                                      );
+                                      try {
+                                        await cartProvider.addToCartFirebase(
+                                            productId: getCurrProduct.productId,
+                                            qty: 1,
+                                            context: context);
+                                      } catch (e) {
+                                        await MyAppFunctions
+                                            .showErrorOrWarningDialog(
+                                          context: context,
+                                          subtitle: e.toString(),
+                                          fct: () {},
+                                        );
+                                      }
                                     },
                                     icon: Icon(
                                         cartProvider.isProdinCart(

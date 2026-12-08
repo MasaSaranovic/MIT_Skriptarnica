@@ -6,6 +6,7 @@ import 'package:skriptarnicaftn/providers/cart_provider.dart';
 import 'package:skriptarnicaftn/providers/products_provider.dart';
 import 'package:skriptarnicaftn/providers/viewed_recently_provider.dart';
 import 'package:skriptarnicaftn/screens/inner_screen/product_details.dart';
+import 'package:skriptarnicaftn/services/my_app_functions.dart';
 import 'package:skriptarnicaftn/widgets/products/heart_btn.dart';
 import 'package:skriptarnicaftn/widgets/subtitle_text.dart';
 import 'package:skriptarnicaftn/widgets/title_text.dart';
@@ -95,14 +96,30 @@ class _ProductWidgetState extends State<ProductWidget> {
                             color: AppColors.lightPrimary,
                             child: InkWell(
                               borderRadius: BorderRadius.circular(12.0),
-                              onTap: () {
+                              onTap: () async {
                                 if (cartProvider.isProdinCart(
+                                    productId: getCurrProduct.productId)) {
+                                  return;
+                                }
+                                try {
+                                  await cartProvider.addToCartFirebase(
+                                      productId: getCurrProduct.productId,
+                                      qty: 1,
+                                      context: context);
+                                } catch (e) {
+                                  await MyAppFunctions.showErrorOrWarningDialog(
+                                    context: context,
+                                    subtitle: e.toString(),
+                                    fct: () {},
+                                  );
+                                }
+                                /*if (cartProvider.isProdinCart(
                                     productId: getCurrProduct.productId)) {
                                   return;
                                 }
                                 cartProvider.addProductToCart(
                                   productId: getCurrProduct.productId,
-                                );
+                                );*/
                               },
                               splashColor: Colors.blueGrey,
                               child: Padding(
