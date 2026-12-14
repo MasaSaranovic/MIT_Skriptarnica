@@ -53,42 +53,49 @@ class CartProvider with ChangeNotifier {
   Future<void> removeCartItemFromFirestore({
     required String cartId,
     required String productId,
-    required int qty,
   }) async {
-    final User? user = _auth.currentUser;
-    try {
-      await userstDb.doc(user!.uid).update({
-        'userCart': FieldValue.arrayRemove([
-          {
-            'cartId': cartId,
-            'productId': productId,
-            'quantity': qty,
-          }
-        ])
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('Prijavi se pre izmene korpe.');
+
+    final db = FirebaseFirestore.instance;
+    final userRef = userstDb.doc(user.uid);
+    await db.runTransaction((transaction) async {
+      final snapshot = await transaction.get(userRef);
+      final cart = snapshot.data()?['userCart'];
+      if (cart is! List) return;
+      final hasItem = cart.any((item) =>
+          item is Map &&
+          item['cartId'] == cartId &&
+          item['productId'] == productId);
+      if (!hasItem) return;
+
+      transaction.update(userRef, {
+        'userCart': cart
+            .where((item) => item is! Map || item['productId'] != productId)
+            .toList(),
       });
-// await fetchCart();
+    });
+
+    if (_auth.currentUser?.uid != user.uid) return;
+    if (_cartItems[productId]?.cartId == cartId) {
       _cartItems.remove(productId);
-      Fluttertoast.showToast(msg: "Item has been removed");
-    } catch (e) {
-      rethrow;
+      notifyListeners();
     }
+    Fluttertoast.showToast(msg: 'Proizvod je uklonjen iz korpe.');
   }
 
   Future<void> clearCartFromFirebase() async {
-    final User? user = _auth.currentUser;
-    try {
-      await userstDb.doc(user!.uid).update({
-        'userCart': [],
-      });
-// await fetchCart();
-      _cartItems.clear();
-      Fluttertoast.showToast(msg: "Cart has been cleared");
-    } catch (e) {
-      rethrow;
-    }
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('Prijavi se pre izmene korpe.');
+
+    await userstDb.doc(user.uid).update({'userCart': []});
+    if (_auth.currentUser?.uid != user.uid) return;
+
+    clearLocalCart();
+    Fluttertoast.showToast(msg: 'Korpa je ispražnjena.');
   }
 
-  Future<void> fetchCart() async {
+  Future<void> fetchCart({bool replace = false}) async {
     final User? user = _auth.currentUser;
     if (user == null) {
       _cartItems.clear();
@@ -97,7 +104,10 @@ class CartProvider with ChangeNotifier {
     try {
       final userDoc = await userstDb.doc(user.uid).get();
       final data = userDoc.data();
+      if (_auth.currentUser?.uid != user.uid) return;
+      if (replace) _cartItems.clear();
       if (data == null || !data.containsKey('userCart')) {
+        if (replace) notifyListeners();
         return;
       }
       final leng = userDoc.get("userCart").length;
@@ -151,12 +161,39 @@ class CartProvider with ChangeNotifier {
     return total;
   }
 
-  void updateQty({required String productId, required int qty}) {
-    _cartItems.update(
-      productId,
-      (cartItem) => CartModel(
-          cartId: cartItem.cartId, productId: productId, quantity: qty),
-    );
+  Future<void> updateQty({
+    required String productId,
+    required int qty,
+  }) async {
+    if (qty < 1 || qty > 99) throw ArgumentError.value(qty, 'qty');
+    final item = _cartItems[productId];
+    if (item == null) throw StateError('Stavka više nije u korpi.');
+
+    final user = _auth.currentUser;
+    if (user != null) {
+      final userRef = userstDb.doc(user.uid);
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final snapshot = await transaction.get(userRef);
+        final cart = snapshot.data()?['userCart'];
+        if (cart is! List) throw StateError('Korpa nije pronađena.');
+        final index = cart.indexWhere((entry) =>
+            entry is Map &&
+            entry['cartId'] == item.cartId &&
+            entry['productId'] == productId);
+        if (index < 0) throw StateError('Stavka više nije u korpi.');
+
+        final updatedCart = List<dynamic>.of(cart);
+        updatedCart[index] = {...(cart[index] as Map), 'quantity': qty};
+        transaction.update(userRef, {'userCart': updatedCart});
+      });
+    }
+
+    if (_auth.currentUser?.uid != user?.uid ||
+        _cartItems[productId]?.cartId != item.cartId) {
+      return;
+    }
+    _cartItems[productId] =
+        CartModel(cartId: item.cartId, productId: productId, quantity: qty);
     notifyListeners();
   }
 

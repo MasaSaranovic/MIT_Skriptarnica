@@ -31,6 +31,10 @@ class OrderProvider with ChangeNotifier {
               imageUrl: element.get('imageUrl'),
               userName: element.get('userName'),
               orderDate: element.get('orderDate'),
+              paymentStatus: element.data()['paymentStatus'] as String? ??
+                  (element.data()['paymentMode'] == 'stripe_test'
+                      ? 'paid'
+                      : null),
             ),
           );
         }

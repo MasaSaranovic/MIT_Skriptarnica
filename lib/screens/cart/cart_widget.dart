@@ -20,9 +20,30 @@ class CartWidget extends StatelessWidget {
     final productsProvider = Provider.of<ProductsProvider>(context);
     final getCurrProduct =
         productsProvider.findByProductId(cartModel.productId);
-    final cartProvider = Provider.of<CartProvider>(context);
+    final cartProvider = context.read<CartProvider>();
+    final removeButton = IconButton(
+      tooltip: 'Ukloni iz korpe',
+      onPressed: () async {
+        try {
+          await cartProvider.removeCartItemFromFirestore(
+            cartId: cartModel.cartId,
+            productId: cartModel.productId,
+          );
+        } catch (_) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Proizvod nije uklonjen iz korpe.')),
+          );
+        }
+      },
+      icon: const Icon(Icons.clear, color: AppColors.lightCardColor),
+    );
     return getCurrProduct == null
-        ? const SizedBox.shrink()
+        ? ListTile(
+            title: const Text('Proizvod nije dostupan'),
+            subtitle: Text(cartModel.productId),
+            trailing: removeButton,
+          )
         : FittedBox(
             child: IntrinsicWidth(
               child: Padding(
@@ -56,18 +77,7 @@ class CartWidget extends StatelessWidget {
                               ),
                               Column(
                                 children: [
-                                  IconButton(
-                                    onPressed: () {
-                                      cartProvider.removeCartItemFromFirestore(
-                                          cartId: cartModel.cartId,
-                                          productId: getCurrProduct.productId,
-                                          qty: cartModel.quantity);
-                                    },
-                                    icon: const Icon(
-                                      Icons.clear,
-                                      color: AppColors.lightCardColor,
-                                    ),
-                                  ),
+                                  removeButton,
                                   HeartButtonWidget(
                                     productId: getCurrProduct.productId,
                                   ),

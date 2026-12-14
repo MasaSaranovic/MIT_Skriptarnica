@@ -17,11 +17,13 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  late TextEditingController searchTextController;
+  final searchTextController = TextEditingController();
+  late final Stream<List<ProductModel>> _catalog;
+
   @override
   void initState() {
-    searchTextController = TextEditingController();
     super.initState();
+    _catalog = context.read<ProductsProvider>().fetchProductsStream();
   }
 
   @override
@@ -30,110 +32,89 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  List<ProductModel> productListSearch = [];
   @override
   Widget build(BuildContext context) {
-    final productsProvider =
-        Provider.of<ProductsProvider>(context, listen: false);
-    String? passedCategory =
-        ModalRoute.of(context)!.settings.arguments as String?;
-    List<ProductModel> productList = passedCategory == null
-        ? productsProvider.products
-        : productsProvider.findByCategory(categoryName: passedCategory);
+    final productsProvider = context.read<ProductsProvider>();
+    final category = ModalRoute.of(context)?.settings.arguments as String?;
+
     return GestureDetector(
-      onTap: () {
-        FocusScope.of(context).unfocus();
-      },
+      onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         appBar: AppBar(
-            leading: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Image.asset("${AssetsManager.imagePath}/logo.png"),
-            ),
-            title: Text(passedCategory ?? "Search Products")),
-        body: productList.isEmpty
-            ? const Center(child: TitlesTextWidget(label: "No products found"))
-            : StreamBuilder<List<ProductModel>>(
-                stream: productsProvider.fetchProductsStream(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  } else if (snapshot.hasError) {
-                    return Center(
-                        child: SelectableText(snapshot.error.toString()));
-                  } else if (snapshot.data == null) {
-                    return const Center(
-                        child: SelectableText("No products has been added"));
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Column(
-                      children: [
-                        const SizedBox(
-                          height: 15.0,
+          leading: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Image.asset('${AssetsManager.imagePath}/logo.png'),
+          ),
+          title: Text(category ?? 'Search Products'),
+        ),
+        body: StreamBuilder<List<ProductModel>>(
+          stream: _catalog,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(child: SelectableText(snapshot.error.toString()));
+            }
+            final catalog = snapshot.data;
+            if (catalog == null) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final categoryProducts = category == null
+                ? catalog
+                : catalog
+                    .where((product) => product.productCategory
+                        .toLowerCase()
+                        .contains(category.toLowerCase()))
+                    .toList();
+            final visibleProducts = productsProvider.searchQuery(
+              searchText: searchTextController.text.trim(),
+              passedList: categoryProducts,
+            );
+
+            return Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                children: [
+                  const SizedBox(height: 15),
+                  TextField(
+                    controller: searchTextController,
+                    decoration: InputDecoration(
+                      hintText: 'Search',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: () {
+                          FocusScope.of(context).unfocus();
+                          setState(searchTextController.clear);
+                        },
+                        icon: const Icon(
+                          Icons.clear,
+                          color: AppColors.lightCardColor,
                         ),
-                        TextField(
-                          controller: searchTextController,
-                          decoration: InputDecoration(
-                            hintText: "Search",
-                            prefixIcon: const Icon(Icons.search),
-                            suffixIcon: GestureDetector(
-                              onTap: () {
-                                //setState(() {
-                                FocusScope.of(context).unfocus();
-                                searchTextController.clear();
-                                //});
-                              },
-                              child: const Icon(
-                                Icons.clear,
-                                color: AppColors.lightCardColor,
-                              ),
+                      ),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 15),
+                  Expanded(
+                    child: visibleProducts.isEmpty
+                        ? const Center(
+                            child: TitlesTextWidget(label: 'No products found'),
+                          )
+                        : DynamicHeightGridView(
+                            mainAxisSpacing: 12,
+                            crossAxisSpacing: 12,
+                            crossAxisCount: 2,
+                            itemCount: visibleProducts.length,
+                            builder: (context, index) => ProductWidget(
+                              productId: visibleProducts[index].productId,
                             ),
                           ),
-                          onChanged: (value) {
-                            setState(() {
-                              productListSearch = productsProvider.searchQuery(
-                                  searchText: searchTextController.text,
-                                  passedList: productList);
-                            });
-                          },
-                          onSubmitted: (value) {
-                            setState(() {
-                              productListSearch = productsProvider.searchQuery(
-                                  searchText: searchTextController.text,
-                                  passedList: productList);
-                            });
-                          },
-                        ),
-                        const SizedBox(
-                          height: 15.0,
-                        ),
-                        if (searchTextController.text.isNotEmpty &&
-                            productListSearch.isEmpty) ...[
-                          const Center(
-                            child: TitlesTextWidget(label: "No products found"),
-                          ),
-                        ],
-                        Expanded(
-                          child: DynamicHeightGridView(
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                              builder: (context, index) {
-                                return ProductWidget(
-                                    productId:
-                                        searchTextController.text.isNotEmpty
-                                            ? productListSearch[index].productId
-                                            : productList[index].productId);
-                              },
-                              itemCount: searchTextController.text.isNotEmpty
-                                  ? productListSearch.length
-                                  : productList.length,
-                              crossAxisCount: 2),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

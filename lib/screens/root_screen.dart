@@ -45,11 +45,9 @@ class _RootScreenState extends State<RootScreen> {
         Provider.of<WishlistProvider>(context, listen: false);
     final userProvider = Provider.of<UserProvider>(context, listen: false);
     try {
-      Future.wait({
+      await Future.wait({
         productsProvider.fetchProducts(),
         userProvider.fetchUserInfo(),
-      });
-      Future.wait({
         cartProvider.fetchCart(),
         wishlistsProvider.fetchWishlist(),
       });
@@ -61,6 +59,7 @@ class _RootScreenState extends State<RootScreen> {
   @override
   void didChangeDependencies() {
     if (isLoadingProd) {
+      isLoadingProd = false;
       fetchFCT();
     }
     super.didChangeDependencies();

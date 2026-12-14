@@ -37,37 +37,41 @@ class ProductsProvider with ChangeNotifier {
   }
 
   final productDb = FirebaseFirestore.instance.collection("products");
+  static const _useOnlineCatalogForStripe =
+      bool.fromEnvironment('USE_LOCAL_STRIPE_FUNCTIONS') &&
+          !bool.fromEnvironment('USE_FIREBASE_EMULATORS');
+
   Future<List<ProductModel>> fetchProducts() async {
-    try {
-      await productDb
-          .orderBy('createdAt', descending: false)
-          .get()
-          .then((productSnapshot) {
-        products.clear();
-        // products = []
-        for (var element in productSnapshot.docs) {
-          products.insert(0, ProductModel.fromFirestore(element));
-        }
-      });
-      notifyListeners();
-      return products;
-    } catch (e) {
-      rethrow;
-    }
+    final snapshot = await productDb.get(
+      _useOnlineCatalogForStripe
+          ? const GetOptions(source: Source.server)
+          : null,
+    );
+    final catalog = _updateCatalog(snapshot);
+    notifyListeners();
+    return catalog;
   }
 
   Stream<List<ProductModel>> fetchProductsStream() {
-    try {
-      return productDb.snapshots().map((snapshot) {
-        products.clear();
-        for (var element in snapshot.docs) {
-          products.insert(0, ProductModel.fromFirestore(element));
-        }
-        return products;
-      });
-    } catch (e) {
-      rethrow;
-    }
+    final snapshots = productDb.snapshots(
+      includeMetadataChanges: _useOnlineCatalogForStripe,
+    );
+    return snapshots
+        .where((snapshot) =>
+            !_useOnlineCatalogForStripe || !snapshot.metadata.isFromCache)
+        .map(_updateCatalog);
+  }
+
+  List<ProductModel> _updateCatalog(
+      QuerySnapshot<Map<String, dynamic>> snapshot) {
+    final catalog = snapshot.docs.map(ProductModel.fromFirestore).toList();
+    catalog.sort((first, second) {
+      final firstDate = first.createdAt?.millisecondsSinceEpoch ?? 0;
+      final secondDate = second.createdAt?.millisecondsSinceEpoch ?? 0;
+      return secondDate.compareTo(firstDate);
+    });
+    products = catalog;
+    return catalog;
   }
 
   /*List<ProductModel> products = [

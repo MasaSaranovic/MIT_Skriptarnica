@@ -9,24 +9,51 @@ import 'package:skriptarnicaftn/widgets/title_text.dart';
 
 class OrdersScreen extends StatefulWidget {
   static const routeName = '/OrderScreen';
-  const OrdersScreen({super.key});
+  const OrdersScreen(
+      {super.key, this.fromPayment = false, this.paymentConfirmed = false});
+
+  final bool fromPayment;
+  final bool paymentConfirmed;
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
 }
 
 class _OrdersScreenState extends State<OrdersScreen> {
-  bool isEmptyOrders = false;
+  Future<List<OrdersModel>>? _orders;
   @override
   Widget build(BuildContext context) {
-    final ordersProvider = Provider.of<OrderProvider>(context);
+    final ordersProvider = context.read<OrderProvider>();
     return Scaffold(
         appBar: AppBar(
           title: const TitlesTextWidget(
             label: 'Placed orders',
           ),
+          actions: [
+            if (widget.fromPayment)
+              IconButton(
+                tooltip: 'Osveži porudžbine',
+                onPressed: () => setState(() {
+                  _orders = ordersProvider.fetchOrder();
+                }),
+                icon: const Icon(Icons.refresh),
+              ),
+          ],
+          bottom: widget.fromPayment
+              ? PreferredSize(
+                  preferredSize: const Size.fromHeight(48),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Text(
+                      widget.paymentConfirmed
+                          ? 'Uplata je potvrđena.'
+                          : 'Proveravamo uplatu. Osveži porudžbine za nekoliko sekundi.',
+                    ),
+                  ),
+                )
+              : null,
         ),
         body: FutureBuilder<List<OrdersModel>>(
-          future: ordersProvider.fetchOrder(),
+          future: _orders ??= ordersProvider.fetchOrder(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(

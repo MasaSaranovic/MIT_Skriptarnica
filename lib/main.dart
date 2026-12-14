@@ -1,4 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:skriptarnicaftn/providers/cart_provider.dart';
@@ -21,13 +25,44 @@ void main() {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late final Future<FirebaseApp> _firebase = _initializeFirebase();
+
+  Future<FirebaseApp> _initializeFirebase() async {
+    final app = await Firebase.initializeApp();
+
+    const useLocalFirebase = bool.fromEnvironment('USE_FIREBASE_EMULATORS');
+    const useLocalStripe = bool.fromEnvironment('USE_LOCAL_STRIPE_FUNCTIONS');
+    const host = '10.0.2.2';
+
+    if (kDebugMode && (useLocalFirebase || useLocalStripe)) {
+      FirebaseFirestore.instance.settings =
+          const Settings(persistenceEnabled: false);
+      FirebaseFunctions.instance.useFunctionsEmulator(host, 5001);
+      debugPrint(
+        'Firebase catalog: ${app.options.projectId} '
+        '(${useLocalFirebase ? 'local' : 'online'})',
+      );
+    }
+    if (kDebugMode && useLocalFirebase) {
+      FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
+      await FirebaseAuth.instance.useAuthEmulator(host, 9099);
+    }
+
+    return app;
+  }
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder(
-      future: Firebase.initializeApp(),
+      future: _firebase,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const MaterialApp(

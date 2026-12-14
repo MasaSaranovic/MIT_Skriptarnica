@@ -30,6 +30,14 @@ dependencies:
   firebase_auth: ^6.1.4
   cloud_firestore: ^6.1.2
   firebase_storage: ^13.0.6
+  cloud_functions: ^6.2.0
+  flutter_stripe: 11.4.0
+
+# Keep the Stripe plugins on the Flutter 3.24-compatible release.
+dependency_overrides:
+  stripe_android: 11.4.0
+  stripe_ios: 11.4.0
+  stripe_platform_interface: 11.4.0
 
 dev_dependencies:
   flutter_test:

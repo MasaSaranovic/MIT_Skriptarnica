@@ -30,7 +30,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _repeatPasswordFocusNode;
   final _formkey = GlobalKey<FormState>();
   XFile? _pickedImage;
-  // ignore: unused_field
   bool _isLoading = false;
   final auth = FirebaseAuth.instance;
   @override
@@ -64,20 +63,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _registerFCT() async {
-    // ignore: unused_local_variable
+    if (_isLoading) return;
+
     final isValid = _formkey.currentState!.validate();
     FocusScope.of(context).unfocus();
 
     if (isValid) {
+      var didNavigate = false;
       try {
         setState(() {
           _isLoading = true;
         });
-        await auth.createUserWithEmailAndPassword(
+        final credential = await auth.createUserWithEmailAndPassword(
           email: _emailController.text.trim(),
           password: _passwordController.text.trim(),
         );
-        final User? user = auth.currentUser;
+        final User? user = credential.user;
         final String uid = user!.uid;
         await FirebaseFirestore.instance.collection("users").doc(uid).set({
           "userId": uid,
@@ -94,22 +95,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
         if (!mounted) return;
         Navigator.pushReplacementNamed(context, RootScreen.routeName);
+        didNavigate = true;
       } on FirebaseException catch (error) {
+        if (!mounted) return;
         await MyAppFunctions.showErrorOrWarningDialog(
           context: context,
           subtitle: error.message.toString(),
           fct: () {},
         );
       } catch (error) {
+        if (!mounted) return;
         await MyAppFunctions.showErrorOrWarningDialog(
           context: context,
           subtitle: error.toString(),
           fct: () {},
         );
       } finally {
-        setState(() {
-          _isLoading = false;
-        });
+        if (mounted && !didNavigate) {
+          setState(() => _isLoading = false);
+        }
       }
     }
   }
@@ -331,9 +335,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                           icon: const Icon(Icons.person_add_alt_1_outlined),
                           label: const Text("Sign up"),
-                          onPressed: () async {
-                            await _registerFCT();
-                          },
+                          onPressed: _isLoading ? null : _registerFCT,
                         ),
                       ),
                     ],

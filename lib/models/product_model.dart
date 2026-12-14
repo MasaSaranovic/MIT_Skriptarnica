@@ -21,16 +21,19 @@ class ProductModel with ChangeNotifier {
       this.createdAt});
 
   factory ProductModel.fromFirestore(DocumentSnapshot doc) {
-    Map data = doc.data() as Map<String, dynamic>;
+    final data = doc.data() as Map<String, dynamic>;
 // data.containsKey("")
+    final price = data['productPrice'];
+    final quantity = data['productQuantity'];
     return ProductModel(
       productId: data["productId"], //doc.get(field),
       productTitle: data['productTitle'],
-      productPrice: data['productPrice'],
+      productPrice: price is num ? price.toString() : price as String,
       productCategory: data['productCategory'],
       productDescription: data['productDescription'],
       productImage: data['productImage'],
-      productQuantity: data['productQuantity'],
+      productQuantity:
+          quantity is num ? quantity.toString() : quantity as String,
       createdAt: data['createdAt'],
     );
   }

@@ -9,7 +9,7 @@ import 'package:skriptarnicaftn/widgets/title_text.dart';
 class CartBottomSheetWidget extends StatelessWidget {
   const CartBottomSheetWidget({super.key, required this.function});
 
-  final Function function;
+  final Future<void> Function()? function;
   @override
   Widget build(BuildContext context) {
     final productsProvider = Provider.of<ProductsProvider>(context);
@@ -45,9 +45,7 @@ class CartBottomSheetWidget extends StatelessWidget {
                 ),
               ),
               ElevatedButton(
-                onPressed: () async {
-                  await function();
-                },
+                onPressed: function,
                 child: const Text("Checkout"),
               ),
             ],

@@ -75,6 +75,8 @@ class _OrdersWidgetState extends State<OrdersWidget> {
                     label: "Qty: ${widget.ordersModel.quantity}",
                     fontSize: 15,
                   ),
+                  if (widget.ordersModel.paymentStatus == 'paid')
+                    const SubtitleTextWidget(label: 'Plaćeno'),
                   const SizedBox(
                     height: 5,
                   ),
